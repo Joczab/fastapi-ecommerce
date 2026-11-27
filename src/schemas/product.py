@@ -13,6 +13,7 @@ class ProductBase(BaseModel):
     category_id: Optional[int]
 
 
+
 class ProductRead(ProductBase):
     model_config = ConfigDict(from_attributes=True)
 
