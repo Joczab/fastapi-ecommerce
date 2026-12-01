@@ -10,7 +10,7 @@ def get_all(db: Session) -> list[Product]:
     """Obtener todas las productos"""
 
     # SELECT * FROM categories ORDER BY id
-    return db.scalars(select(Product).order_by(Product.id))
+    return list(db.scalars(select(Product).order_by(Product.id)))
 
 
 def get_by_id(db: Session, product_id: int) -> Optional[Product]:
@@ -39,6 +39,7 @@ def create(db: Session, data: dict) -> Product:
 
     # Confirmacion de registro en base de datos
     db.commit()
+    db.refresh(product)
 
     # Retorna producto creado
     return product

@@ -1,11 +1,14 @@
 import logging
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status, HTTPException
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session 
 
 import src.repositories.category as categories_repo
 from src.db.session import get_db
 from src.schemas.category import CategoryCreate, CategoryUpdate, CategoryRead
+from src.middlewares.auth import require_admin
+
 
 logger = logging.getLogger('uvicorn.error')
 logger.setLevel(logging.DEBUG)
@@ -13,7 +16,7 @@ logger.setLevel(logging.DEBUG)
 router = APIRouter(tags=['Categories'])
 
 
-@router.get('/categories')
+@router.get('/categories',)
 def get_categories(db: Session = Depends(get_db)) -> list[CategoryRead]:
     return categories_repo.get_all(db)
 
@@ -26,14 +29,14 @@ def get_category(category_id: int, db: Session = Depends(get_db)) -> CategoryRea
     return category
 
 
-@router.post('/categories')
+@router.post('/categories',dependencies = [Depends(require_admin)])
 def create_category(category: CategoryCreate, db: Session = Depends(get_db)) -> CategoryRead:
     if categories_repo.get_by_name(db, category.name):
         return JSONResponse({'message': 'El nombre de la categoria ya existe'}, status_code=409)
     return categories_repo.create(db, category.model_dump())
 
 
-@router.put('/categories/{id}')
+@router.put('/categories/{id}',dependencies = [Depends(require_admin)])
 def update_category(category_id: int, category: CategoryUpdate, db: Session = Depends(get_db)) -> CategoryRead:
     # Revisar siel id de categoria existe
     current = categories_repo.get_by_id(db, category_id) 
@@ -55,15 +58,25 @@ def update_category(category_id: int, category: CategoryUpdate, db: Session = De
     return categories_repo.update(db, current, changes)
 
 
-@router.delete('/categories/{id}')
+@router.delete('/categories/{id}',dependencies = [Depends(require_admin)])
 def delete_category(category_id: int, db: Session = Depends(get_db)) -> dict:
     # Verificar que exista la categoria
     category = categories_repo.get_by_id(db, category_id)
     if not category:
-        raise JSONResponse({'message': 'Categoria no encontrada'}, status_code=404)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='La categoria no existe'
+        )
     
-    # Eliminarla de la base de datos
-    categories_repo.delete(db, category)
+    try:
+        # Verificar que no existan productos asociados a la categoria
+        categories_repo.delete(db, category)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='No se puede eliminar la categoria porque tiene productos asociados'
+        )
 
     # Retornar mensaje de existo
     return {'message': 'Categoria eliminada'}
