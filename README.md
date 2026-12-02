@@ -47,6 +47,9 @@ python -m venv venv
 source venv/bin/activate
 ```
 
+```cmd
+.\venv\Scripts\activate
+```
 ### 3. Instalar dependencias
 
 ```bash

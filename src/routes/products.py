@@ -28,7 +28,7 @@ def create_product(product: ProductCreate, db: Session=Depends(get_db)) -> Produ
     return products_repo.create(db, product.model_dump())
 
 
-@router.put('/products/{product_id}', response_model=ProductRead,dependencies=[Depends(require_admin)])
+@router.put('/products/{product_id}', response_model=ProductRead, dependencies=[Depends(require_admin)])
 def update_product(product_id: int, product: ProductUpdate, db: Session=Depends(get_db)) -> ProductRead:
     current = products_repo.get_by_id(db,product_id)
     if not current:
